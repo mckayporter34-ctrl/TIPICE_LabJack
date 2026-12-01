@@ -1,7 +1,19 @@
-# Pump Cart #1
+# Pump Carts #1–4
 
-Open **Development**, enter `dietcoke`, then launch **Pump Cart → Unit #1**.
-Only unit #1 is registered. Connections do not require a Student ID or checkout.
+Open **Development**, enter `dietcoke`, then select **Pump Cart → Unit #1–4**
+and launch the chosen cart. Connections do not require a Student ID or checkout.
+Each cart has its own title and `PumpCartN_LoggedData` folder. Carts #2–4 reuse
+cart #1's interface, sensor channels, output channels and other calibrations.
+Their only measurement difference is the main flow meter's range:
+
+| Cart | Main flow at 4–20 mA | Display, logging and setpoint range |
+| --- | --- | --- |
+| #1 | 0.79–79 GPM | GPM; setpoint 0–79 GPM |
+| #2, #3, #4 | 0–12 m³/h | GPM; setpoint 0–52.83441047 GPM |
+
+For carts #2–4, `flow_GPM = ((mA - 4) / 16) * 12 * 1000 / (60 * 3.785411784)`.
+The conversion uses US gallons. Both the diagram and main-flow PID readout use
+GPM, as do CSV flow and flow-setpoint columns. Cart #1's flow scaling is unchanged.
 
 The screen uses `PI diagrams/Pump_Cart_V1.png` from the supplied drawio canvas.
 The current source is 1791×1083 pixels and is downsampled directly from that
@@ -66,7 +78,7 @@ wiring updates; control-valve ΔP has been removed from the screen and logging.
 | --- | --- | --- |
 | AIN1 | Water temperature, Type K | InAmp gain 51, 1.25 V offset + T7 CJC |
 | AIN2 | Pump speed, GS4 AO2 | 4.34–19.62 mA → 0–4390 RPM via LJTick-CurrentShunt |
-| AIN3 | Main flow | 4–20 mA → 0.79–79 GPM, assuming 118 mV/mA receiver |
+| AIN3 | Main flow | #1: 4–20 mA → 0.79–79 GPM; #2–4: 4–20 mA → 0–12 m³/h, converted to GPM; 118 mV/mA receiver |
 | AIN4 | Motor power | Measured 8.0–334 mV → 0–1500 W |
 | AIN6 | Pipe ΔP | 0–50 psi |
 | AIN7 | Pump ΔP | 4–20 mA → 0–50 psi |
@@ -219,7 +231,8 @@ verify the readout falls to zero; restart and confirm recovery. No physical
 hardware was connected or operated during this change.
 
 CSV logging covers every measurement, main-flow setpoint/tuning, valve command
-and manual pump-speed command, using a separate `PumpCart1` historian tag.
+and manual pump-speed command, using separate `PumpCart1`, `PumpCart2`,
+`PumpCart3` and `PumpCart4` historian tags for the selected cart.
 TODO/error measurements log as error markers rather than valid numbers.
 
 ## Verification

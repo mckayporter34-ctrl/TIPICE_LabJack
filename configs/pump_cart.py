@@ -6,6 +6,7 @@ from apps.pump_cart import PumpCartFrame
 from core.numeric_entry import finite_number
 
 FrameClass = PumpCartFrame
+UNIT_NUMBER = 1
 SYSTEM_NAME = "Pump Cart #1"
 WINDOW_SIZE = "1320x700"
 DEVICE_MANAGER_ENABLED = False
@@ -52,9 +53,9 @@ def _linear(voltage, endpoints, low, high):
     return low + (finite_number(voltage) - v0) * (high - low) / (v1 - v0)
 
 
-def _main_flow(voltage):
+def _main_flow(voltage, minimum_gpm=0.79, maximum_gpm=79.0):
     voltage = finite_number(voltage)
-    flow = _linear(voltage, MAIN_FLOW_SIGNAL_V, 0.79, 79.0)
+    flow = _linear(voltage, MAIN_FLOW_SIGNAL_V, minimum_gpm, maximum_gpm)
     # Allow some headroom below 4 mA, but treat a lost loop as a read fault.
     if voltage < 0.9 * MAIN_FLOW_SIGNAL_V[0]:
         raise ValueError("Main flow signal below 3.6 mA")
@@ -81,12 +82,13 @@ def _pump_motor_power(voltage):
     return max(0.0, _linear(voltage, PUMP_POWER_SIGNAL_V, 0, 1500))
 
 
-def _temperature(voltage):
+def _temperature(voltage, cold_junction_c=None):
     if INAMP_GAIN is None or INAMP_OFFSET_V is None:
         raise ValueError("Thermocouple amplifier settings have not been confirmed")
     from labjack import ljm
     tc_v = (finite_number(voltage) - INAMP_OFFSET_V) / INAMP_GAIN
-    return ljm.tcVoltsToTemp(6004, tc_v, finite_number(_cj_temp_c[0]) + 273.15) - 273.15
+    cj = _cj_temp_c if cold_junction_c is None else cold_junction_c
+    return ljm.tcVoltsToTemp(6004, tc_v, finite_number(cj[0]) + 273.15) - 273.15
 
 
 def _bypass_flow(period_seconds):

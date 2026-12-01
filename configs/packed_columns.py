@@ -1,12 +1,20 @@
 # packed_columns.py — Packed Columns System Configuration
 # =======================================================
 
+from functools import partial
+
 SYSTEM_NAME = "Packed Columns"
 LOGO_FILE   = "assets/tipice_logo.png"
 LOG_FOLDER  = "PackedColumns_LoggedData"
 
-from apps.packed_columns import PackedColumnsRedesignFrame
-FrameClass = PackedColumnsRedesignFrame
+
+def __getattr__(name):
+    # The standalone historian uses this config without loading Tkinter or Pillow.
+    if name == "FrameClass":
+        from apps.packed_columns import PackedColumnsRedesignFrame
+
+        return PackedColumnsRedesignFrame
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 # LabJack connection
 ETHERNET_ADDRESS = "10.8.112.59"
@@ -123,6 +131,22 @@ SENSOR_PANELS = [
     }
 ]
 
+# Level calibrations shared by the GUI and historian.
+SHUNT_VOLTS_PER_MA = 0.118
+LEVEL_SPAN_MM = 16.5 * 25.4
+
+
+def _level_mm(voltage: float, *, empty_v: float, full_v: float) -> float:
+    return max(0.0, LEVEL_SPAN_MM * (voltage - empty_v) / (full_v - empty_v))
+
+
+column1_level_mm = partial(
+    _level_mm, empty_v=7.73 * SHUNT_VOLTS_PER_MA, full_v=10.06 * SHUNT_VOLTS_PER_MA
+)
+# Column 2 measured 0.387 V at zero height (2.92 mA).
+column2_level_mm = partial(_level_mm, empty_v=0.387, full_v=9.20 * SHUNT_VOLTS_PER_MA)
+
+
 # PID Control Loops
 CONTROL_LOOP_CONFIGS = {
     "water_flow": {
@@ -134,7 +158,7 @@ CONTROL_LOOP_CONFIGS = {
         "setpoint_min":     0,
         "setpoint_max":     50,
         "default_setpoint": 0,
-        "pid_defaults":     {"Kc": 0.14, "Ti": 0.06, "Td": 0.0},
+        "pid_defaults":     {"Kc": 0.5, "Ti": 0.125, "Td": 0.0},
         "extra_sensor_key": "water_temperature",
     },
     "column1_level": {
@@ -142,11 +166,11 @@ CONTROL_LOOP_CONFIGS = {
         "unit":             "mm",
         "input_pin":        "AIN4",
         "output_pin":       "DAC0",
-        "calibration":     lambda v: max(0.0, ((v - 0.478) / 1.896) * 703.0),
+        "calibration":      column1_level_mm,
         "setpoint_min":     0,
         "setpoint_max":     100,
         "default_setpoint": 0,
-        "pid_defaults":     {"Kc": -0.05, "Ti": 2.0, "Td": 0.0},
+        "pid_defaults":     {"Kc": -0.01, "Ti": 0.25, "Td": 0.0},
         "extra_sensor_key": "column1_pressure_drop",
         "gate_switch":      "column_selector",
         "gate_value":       True  # Only active when Column Selector is Column 1
@@ -156,11 +180,11 @@ CONTROL_LOOP_CONFIGS = {
         "unit":             "mm",
         "input_pin":        "AIN5",
         "output_pin":       "DAC0",
-        "calibration":      lambda v: max(0.0, ((v - 0.478) / 1.896) * 703.0),
+        "calibration":      column2_level_mm,
         "setpoint_min":     0,
         "setpoint_max":     100,
         "default_setpoint": 0,
-        "pid_defaults":     {"Kc": -0.05, "Ti": 2.0, "Td": 0.0},
+        "pid_defaults":     {"Kc": -0.01, "Ti": 0.5, "Td": 0.0},
         "extra_sensor_key": "column2_pressure_drop",
         "gate_switch":      "column_selector",
         "gate_value":       False # Only active when Column Selector is Column 2

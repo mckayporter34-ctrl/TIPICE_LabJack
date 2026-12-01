@@ -12,6 +12,8 @@ from influxdb_client import InfluxDBClient, Point, WritePrecision
 from influxdb_client.client.write_api import SYNCHRONOUS
 from labjack import ljm
 
+from configs.packed_columns import column1_level_mm, column2_level_mm
+
 from core.historian_config import INFLUX_URL, INFLUX_TOKEN, INFLUX_ORG, INFLUX_BUCKET
 from core.unit_ops import HISTORIAN_UNIT_OP_MAP
 
@@ -115,10 +117,6 @@ def packed_pressure_drop(v, cj):
         if 8.475 * v <= 4.05
         else max(0.0, (v - 0.472) / (2.360 - 0.472) * 24.9)
     )
-
-
-def packed_level(v, cj):
-    return max(0.0, ((v - 0.478) / 1.896) * 703.0)
 
 
 def packed_water_flow(v, cj):
@@ -283,8 +281,8 @@ MACHINE_CONFIGS = {
             ("AIN2", "column1_pressure_drop", packed_pressure_drop),
             ("AIN3", "column2_pressure_drop", packed_pressure_drop),
             ("AIN1", "water_flow", packed_water_flow),
-            ("AIN4", "column1_level", packed_level),
-            ("AIN5", "column2_level", packed_level),
+            ("AIN4", "column1_level", lambda v, cj: column1_level_mm(v)),
+            ("AIN5", "column2_level", lambda v, cj: column2_level_mm(v)),
         ],
     },
 }

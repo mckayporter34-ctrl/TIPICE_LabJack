@@ -96,7 +96,7 @@ temperature CSV columns, and that read failures and reconnects clear history.
 `test_dashboard.py` checks cancellation and incorrect passwords, unlocking with
 `dietcoke`, locking again on return to the main selector, blocked direct launches,
 and return navigation from the development control panels. The desktop test
-checks the three main cards, three development cards, and top navigation buttons.
+checks the three main cards, four development cards, and top navigation buttons.
 
 The logger tests also check UI-thread snapshots, timestamped run labels that
 stay fixed during a logging session, skipped bad
@@ -109,9 +109,9 @@ required IDs and checkout, including declined/accepted session takeovers,
 ownership heartbeats, shutdown, rejected requests, and network outages. These checks
 run without a window server, lab hardware, or a real device-manager API.
 
-## Pump Cart #1
+## Pump Carts #1–4
 
-`test_pump_cart.py` covers the development-only unit #1 registration, the single
+`test_pump_cart.py` covers development-only registration for all four carts, the single
 main-flow PID, workbook channel/range mapping, Type K temperature through the
 InAmp module on AIN1 with cold-junction failure/recovery checks,
 TODO calibration handling, complete fit without scrollbars at 1366×768 and
@@ -119,5 +119,10 @@ TODO calibration handling, complete fit without scrollbars at 1366×768 and
 manual pump speed/valve commands, export-resolution-independent layout,
 flow-dash corners and open ends, main versus bypass
 feedback, AIN7 pump pressure and calibrated AIN4 motor power in watts,
-CSV contents and shutdown/fault behavior. Hardware and historian I/O
+CSV contents and shutdown/fault behavior. Additional checks cover carts #2–4's
+0–12 m³/h to GPM conversion at 4, 12 and 20 mA, low-signal errors, unchanged
+sensor wiring/calibrations, separate cold-junction samples, cart labels,
+52.83 GPM setpoint limits, selector launch targets, GPM CSV output and separate
+historian tags. Sensor-to-CSV checks for all four carts also run headlessly.
+Hardware and historian I/O
 are fake. See [Pump Cart notes](../docs/pump-cart.md).

@@ -62,7 +62,10 @@ class DevelopmentAccessTests(unittest.TestCase):
         with patch("main.importlib") as loader:
             loader.import_module.return_value = config
             loader.reload.return_value = config
-            for name in ("configs.airflow", "configs.nonnewtonian_1", "configs.nonnewtonian_2"):
+            for name in ("configs.airflow", "configs.nonnewtonian_1", "configs.nonnewtonian_2",
+                         "configs.pump_cart", "configs.pump_cart_2", "configs.pump_cart_3", "configs.pump_cart_4",
+                         "configs.refrigeration", "configs.refrigeration_2",
+                         "configs.conduction", "configs.conduction_2"):
                 MainApplication.launch_apparatus(app, name)
                 self.assertIs(frame_class.call_args.kwargs["on_back"], app._show_development_dashboard)
 
@@ -88,7 +91,7 @@ class DashboardUITests(unittest.TestCase):
                     expected = {unit["module"] for info in AVAILABLE_CONFIGS.values()
                                 if bool(info.get("development")) == development for unit in info["units"]}
                     self.assertEqual(modules, expected)
-                    self.assertEqual(len(list(cards(frame))), 3)
+                    self.assertEqual(len(list(cards(frame))), 5 if development else 3)
                     for width in (1000, 1150):
                         root.geometry(f"{width}x700")
                         root.deiconify()

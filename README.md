@@ -23,8 +23,10 @@ Only future Pi polling writes use these canonical tags; queries for older Pi
 data must still include the legacy names. Deploy the shared `core` package
 alongside the historian script.
 
-The development selector includes **Pump Cart → Unit #1**, sized for a
+The development selector includes **Pump Cart → Units #1–4**, sized for a
 1366×768 laptop display with a single main-flow PID and animated P&ID.
+Carts #2–4 use 4–20 mA = 0–12 m³/h main flow meters and display/log GPM
+(0–52.83 GPM). All four carts share the same sensor wiring and other calibrations.
 See [Pump Cart notes](docs/pump-cart.md) for label positions, channels and TODOs.
 
 The system is built with a modular architecture:
@@ -132,7 +134,8 @@ Older standalone versions of the code and legacy scripts have been moved to the 
 
 The main selector shows the Shell & Tube Heat Exchangers, Catalytic Methanation,
 and Packed Column. Use the **Development** button at the top of the selector and
-enter `dietcoke` to access Airflow and Non-Newtonian Fluids. An incorrect password
+enter `dietcoke` to access Airflow, Non-Newtonian Fluids, Pump Carts,
+Refrigeration Carts, and Conduction Carts. An incorrect password
 or Cancel leaves the selector locked. **Back to Main Selector** locks the
 development section again; returning from a development control panel keeps you
 in that section until you leave it or close the application.
@@ -140,8 +143,8 @@ in that section until you leave it or close the application.
 This password is an operator access gate in the desktop interface. Anyone with
 access to the source code can change it.
 
-Airflow and both Non-Newtonian units have `DEVICE_MANAGER_ENABLED = False` in
-their configurations. They connect without a Student ID or device-manager
+Development units have `DEVICE_MANAGER_ENABLED = False` in their
+configurations. They connect without a Student ID or device-manager
 checkout/release requests. Other systems keep device-manager checkout enabled
 by default.
 
@@ -173,6 +176,34 @@ directly across AIN0–AIN1, applies a 5-second exponential filter to the displa
 and logs both filtered and raw temperatures in °C. See the
 [Non-Newtonian setup and operation guide](docs/nonnewtonian.md) for channel
 assignments, operation and initial tuning settings.
+
+## Refrigeration Carts
+
+Open **Development → Refrigeration** and select **Unit #1 (Lisa)** or **Unit #2
+(Homer)**. The P&ID shows TC-1 through TC-7 with their locations, compressor
+suction and discharge pressure in psig, and motor current in A. Data logging
+is available after connecting over USB or Ethernet.
+
+Both carts use AIN0–AIN2 for the 4–20 mA signals and AIN4–AIN10 for the Type T
+thermocouples. Pressure and current use the LJTick-CurrentShunt response of
+0.472–2.360 V. The suction transmitter's 30–0 inHg vacuum span becomes
+−14.73–0 psig. The thermocouple conversion uses the lab's 51× InAmp3 setting,
+1.25 V offset, and the T7 internal temperature as an estimate for the cold
+junction. Check the installed shunts, amplifier settings, and cold-junction
+temperature on each cart during commissioning.
+
+## Conduction Carts
+
+Open **Development → Conduction Carts** and select **Cart #1 (Frodo)** or
+**Cart #2 (Sam)**. Click a thermocouple's button to show or hide its temperature
+in °C. The label gives the case number followed by the sensor number, counted
+from the bottom of the case. The display starts with every reading hidden.
+
+On Frodo, open **Heater Setpoints** to apply individual manual power settings or
+use **Set All** to apply the same percentage to all eight heaters. Sam uses
+the cart's physical heater controls. Both carts' thermocouple channels and
+Frodo's heater registers and 4–20 mA output calibration are pending in the cart
+configurations.
 
 ## Historian logging
 

@@ -54,7 +54,36 @@ AVAILABLE_CONFIGS = {
         "image": "images/Pumpcart_main.jpg",
         "active": True,
         "accent": "#2f81f7",
-        "units": [{"name": "Unit #1", "module": "configs.pump_cart"}],
+        "units": [
+            {"name": "Unit #1", "module": "configs.pump_cart"},
+            {"name": "Unit #2", "module": "configs.pump_cart_2"},
+            {"name": "Unit #3", "module": "configs.pump_cart_3"},
+            {"name": "Unit #4", "module": "configs.pump_cart_4"},
+        ],
+    },
+    "refrigeration": {
+        "development": True,
+        "title": "Refrigeration",
+        "subtitle": "Temperature, Pressure and Motor Current",
+        "image": "PI diagrams/Refigeration_Carts_V1png.png",
+        "active": True,
+        "accent": "#2f81f7",
+        "units": [
+            {"name": "Unit #1 (Lisa)", "module": "configs.refrigeration"},
+            {"name": "Unit #2 (Homer)", "module": "configs.refrigeration_2"},
+        ],
+    },
+    "conduction": {
+        "development": True,
+        "title": "Conduction Carts",
+        "subtitle": "Temperature Measurements",
+        "image": "PI diagrams/Conduction_Carts.png",
+        "active": True,
+        "accent": "#2f81f7",
+        "units": [
+            {"name": "Cart #1 (Frodo)", "module": "configs.conduction"},
+            {"name": "Cart #2 (Sam)", "module": "configs.conduction_2"},
+        ],
     },
     "airflow": {
         "development": True,

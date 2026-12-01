@@ -80,7 +80,7 @@ class PumpCartFrame(NonNewtonianFrame):
         self._build_connection(self._sidebar)
         self._build_flow_control(self._sidebar)
         self._build_logging(self._sidebar)
-        ttk.Label(self._sidebar, text="BYU TIPICE · Unit #1",
+        ttk.Label(self._sidebar, text=f"BYU TIPICE · Unit #{self.config.UNIT_NUMBER}",
                   anchor="center").grid(row=3, column=0, sticky="ew", pady=3)
         diagram = ttk.LabelFrame(body, text="Piping and Instrumentation Diagram", padding=6)
         diagram.grid(row=0, column=1, sticky="nsew")
@@ -172,7 +172,9 @@ class PumpCartFrame(NonNewtonianFrame):
         loop = self.loops["flowrate"]
         widgets = {"frame": panel}
         self._label(panel, "Setpoint (GPM)", 0)
-        widgets["setpoint_spinbox"] = self._spinbox(panel, loop.setpoint_var, 0, maximum=79)
+        widgets["setpoint_spinbox"] = self._spinbox(
+            panel, loop.setpoint_var, 0, minimum=loop.setpoint_min, maximum=loop.setpoint_max,
+        )
         self._label(panel, "Measured (GPM)", 1)
         widgets["measured_entry"] = ttk.Entry(panel, textvariable=loop.measured_var,
             state="readonly", width=8, justify="center", style="PumpCart.TEntry")
@@ -429,7 +431,7 @@ class PumpCartFrame(NonNewtonianFrame):
         self.after(UPDATE_INTERVAL_MS, self._update_manual_analog_outputs)
 
     def _build_logger(self):
-        self._unit_op = "PumpCart1"
+        self._unit_op = f"PumpCart{self.config.UNIT_NUMBER}"
         super()._build_logger()
         self.logger._sources["Pump speed command (%)"] = self._pump_speed_command
         self.logger._numeric_sources.add("Pump speed command (%)")

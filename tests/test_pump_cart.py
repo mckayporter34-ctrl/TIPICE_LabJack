@@ -1,4 +1,4 @@
-"""Unit #1 pump-cart mapping, screen fit, flow routing and fake-I/O checks."""
+"""Pump-cart mapping, screen fit, flow routing and fake-I/O checks."""
 
 import math
 import csv
@@ -13,7 +13,7 @@ from unittest.mock import Mock, patch
 from PIL import Image
 
 from apps.pump_cart import FlowDash, PumpCartFrame
-from configs import AVAILABLE_CONFIGS, pump_cart
+from configs import AVAILABLE_CONFIGS, pump_cart, pump_cart_2, pump_cart_3, pump_cart_4
 from core.sensor import Sensor
 from core.labjack_interface import LabJackInterface
 from core.safety import SafetyState
@@ -21,16 +21,86 @@ from test_airflow import FakeAirflowDAQ
 from ui_test_support import gui_root
 
 
+ADDITIONAL_CARTS = (pump_cart_2, pump_cart_3, pump_cart_4)
+
+
 class PumpCartConfigTests(unittest.TestCase):
-    def test_unit_one_development_only_and_single_main_flow_pid(self):
+    def test_all_four_units_development_only_and_single_main_flow_pid(self):
         group = AVAILABLE_CONFIGS["pump_cart"]
         self.assertTrue(group["active"] and group["development"])
-        self.assertEqual(group["units"], [{"name": "Unit #1", "module": "configs.pump_cart"}])
-        self.assertEqual(list(pump_cart.CONTROL_LOOP_CONFIGS), ["flowrate"])
-        loop = pump_cart.CONTROL_LOOP_CONFIGS["flowrate"]
-        self.assertEqual((loop["input_pin"], loop["output_pin"]), ("AIN3", "DAC0"))
-        self.assertEqual(pump_cart.MANUAL_ANALOG_OUTPUTS["pump_speed"]["pin"], "DAC1")
-        self.assertEqual(pump_cart.SYSTEM_SWITCHES[0]["pin"], "FIO2")
+        self.assertEqual(group["units"], [
+            {"name": "Unit #1", "module": "configs.pump_cart"},
+            {"name": "Unit #2", "module": "configs.pump_cart_2"},
+            {"name": "Unit #3", "module": "configs.pump_cart_3"},
+            {"name": "Unit #4", "module": "configs.pump_cart_4"},
+        ])
+        for number, config in enumerate((pump_cart,) + ADDITIONAL_CARTS, 1):
+            with self.subTest(cart=number):
+                self.assertEqual(config.SYSTEM_NAME, f"Pump Cart #{number}")
+                self.assertEqual(config.UNIT_NUMBER, number)
+                self.assertEqual(config.LOG_FOLDER, f"PumpCart{number}_LoggedData")
+                self.assertIs(config.FrameClass, PumpCartFrame)
+                self.assertFalse(config.DEVICE_MANAGER_ENABLED)
+                self.assertEqual(list(config.CONTROL_LOOP_CONFIGS), ["flowrate"])
+                loop = config.CONTROL_LOOP_CONFIGS["flowrate"]
+                self.assertEqual((loop["input_pin"], loop["output_pin"]), ("AIN3", "DAC0"))
+                self.assertEqual(config.MANUAL_ANALOG_OUTPUTS["pump_speed"]["pin"], "DAC1")
+                self.assertEqual(config.SYSTEM_SWITCHES[0]["pin"], "FIO2")
+
+    def test_additional_carts_convert_cubic_meters_per_hour_to_gpm(self):
+        for config in ADDITIONAL_CARTS:
+            loop = config.CONTROL_LOOP_CONFIGS["flowrate"]
+            with self.subTest(cart=config.SYSTEM_NAME):
+                self.assertEqual(loop["unit"], "GPM")
+                self.assertEqual(loop["setpoint_min"], 0)
+                self.assertAlmostEqual(loop["setpoint_max"], 52.83441047162968)
+                self.assertNotIn("flowrate", config.pending_inputs())
+            for current_ma, gpm in ((3.6, 0), (4, 0), (12, 26.41720523581484),
+                                    (20, 52.83441047162968)):
+                with self.subTest(cart=config.SYSTEM_NAME, current_ma=current_ma):
+                    self.assertAlmostEqual(loop["calibration"](current_ma * 0.118), gpm)
+            for bad in (0, 3.5 * 0.118, math.nan, math.inf, -math.inf, "invalid"):
+                with self.subTest(cart=config.SYSTEM_NAME, signal=bad), self.assertRaises(ValueError):
+                    loop["calibration"](bad)
+
+    def test_additional_carts_keep_other_sensors_wiring_and_logging(self):
+        for config in ADDITIONAL_CARTS:
+            with self.subTest(cart=config.SYSTEM_NAME):
+                for attribute in ("AIN_CONFIGS", "SYSTEM_SWITCHES", "MANUAL_ANALOG_OUTPUTS",
+                                  "BYPASS_INPUT_SETUP", "DIAGRAM_READOUTS", "FLOW_PATHS", "LOG_COLUMNS"):
+                    self.assertEqual(getattr(config, attribute), getattr(pump_cart, attribute))
+                self.assertEqual(set(config.SENSOR_CONFIGS), set(pump_cart.SENSOR_CONFIGS))
+                self.assertIsNot(config.CONTROL_LOOP_CONFIGS["flowrate"],
+                                 pump_cart.CONTROL_LOOP_CONFIGS["flowrate"])
+                for key, sensor in config.SENSOR_CONFIGS.items():
+                    original = pump_cart.SENSOR_CONFIGS[key]
+                    if key == "fluid_temperature":
+                        self.assertEqual((sensor["pin"], sensor["unit"]), ("AIN1", "°C"))
+                    else:
+                        self.assertEqual(sensor, original)
+        self.assertEqual(pump_cart.CONTROL_LOOP_CONFIGS["flowrate"]["setpoint_max"], 79)
+
+    def test_each_cart_temperature_uses_its_own_cold_junction_sample(self):
+        from types import SimpleNamespace
+        configs = (pump_cart,) + ADDITIONAL_CARTS
+        self.assertEqual(len({id(config._cj_temp_c) for config in configs}), 4)
+        original_samples = [config._cj_temp_c[0] for config in configs]
+        convert = Mock(return_value=373.15)
+        try:
+            for config in configs:
+                config._cj_temp_c[0] = 20 + config.UNIT_NUMBER
+            with patch.dict("sys.modules", {"labjack": SimpleNamespace(ljm=SimpleNamespace(tcVoltsToTemp=convert))}):
+                for config in configs:
+                    with self.subTest(cart=config.SYSTEM_NAME):
+                        temperature = config.SENSOR_CONFIGS["fluid_temperature"]["calibration"]
+                        self.assertAlmostEqual(temperature(1.25 + 51 * 0.003), 100)
+                        kind, tc_v, cj = convert.call_args.args
+                        self.assertEqual(kind, 6004)
+                        self.assertAlmostEqual(tc_v, 0.003)
+                        self.assertAlmostEqual(cj, 293.15 + config.UNIT_NUMBER)
+        finally:
+            for config, sample in zip(configs, original_samples):
+                config._cj_temp_c[0] = sample
 
     def test_pressure_channels_and_scaling(self):
         self.assertNotIn("pump_dp", pump_cart.pending_inputs())
@@ -227,6 +297,46 @@ class PumpCartIOTests(unittest.TestCase):
         self.sensor = f.sensors["bypass_flowrate"]
         self.pin = cfg["pin"]
 
+    def test_all_cart_flow_samples_reach_gpm_csv_with_separate_historian_tags(self):
+        from types import SimpleNamespace
+        f = self.frame
+        f.after_cancel = Mock()
+        f._data_point_count = tk.IntVar(self.root)
+        f._experiment_id_var = tk.StringVar(self.root, "cart_test")
+        f.student_id_var = tk.StringVar(self.root)
+        f._control_message = tk.StringVar(self.root)
+        f._on_logging_error = Mock()
+        convert = Mock(return_value=373.15)
+        with tempfile.TemporaryDirectory() as folder, \
+                patch("core.data_logger.INFLUX_TOKEN", ""), \
+                patch.dict("sys.modules", {"labjack": SimpleNamespace(ljm=SimpleNamespace(tcVoltsToTemp=convert))}):
+            for config, expected_gpm in ((pump_cart, 39.89), (pump_cart_2, 26.42),
+                                         (pump_cart_3, 26.42), (pump_cart_4, 26.42)):
+                with self.subTest(cart=config.SYSTEM_NAME):
+                    f.config = config
+                    with patch("tkinter._default_root", self.root):
+                        f.sensors = f._build_sensors()
+                        f.loops = f._build_control_loops()
+                    f._update_all_sensors()
+                    f._update_all_loops()
+                    self.assertEqual(f.loops["flowrate"].get_measured(), expected_gpm)
+                    f._build_logger()
+                    logger = f.logger
+                    self.assertEqual(logger._unit_op, f"PumpCart{config.UNIT_NUMBER}")
+                    self.assertEqual(logger._folder, config.LOG_FOLDER)
+                    logger._folder = folder
+                    try:
+                        logger.start()
+                    finally:
+                        logger.stop()
+                    with open(logger.filepath, newline="", encoding="utf-8") as stream:
+                        row = next(csv.DictReader(stream))
+                    self.assertEqual(float(row["Main flow (GPM)"]), expected_gpm)
+                    self.assertEqual(float(row["Temperature (°C)"]), 100)
+                    self.assertEqual(float(row["Motor power (W)"]), 750)
+                    self.assertEqual(float(row["Pump ΔP (psi)"]), 25)
+                    self.assertEqual(float(row["Bypass flow (GPM)"]), 10)
+
     def test_pump_speed_polling_preserves_draft_until_committed(self):
         f = self.frame
         for draft in ("", "5", "50"):
@@ -385,6 +495,40 @@ class PumpCartUITests(unittest.TestCase):
         self.root.update()
         self.temp.cleanup()
         self.assertEqual(self.errors, [])
+
+    def test_additional_cart_panels_read_and_log_main_flow_in_gpm(self):
+        from types import SimpleNamespace
+        convert = Mock(return_value=373.15)
+        with patch.dict("sys.modules", {"labjack": SimpleNamespace(ljm=SimpleNamespace(tcVoltsToTemp=convert))}):
+            for config in ADDITIONAL_CARTS:
+                with self.subTest(cart=config.SYSTEM_NAME):
+                    self.frame.destroy()
+                    self.daq = PumpDAQ()
+                    f = self.frame = config.FrameClass(self.root, config, self.daq)
+                    self.assertEqual(f.logger._unit_op, f"PumpCart{config.UNIT_NUMBER}")
+                    f.logger._folder = self.temp.name
+                    f.pack(fill="both", expand=True)
+                    self.root.geometry(config.WINDOW_SIZE)
+                    self.root.deiconify()
+                    self.root.update()
+                    setpoint = f._loop_widgets["flowrate"]["setpoint_spinbox"]
+                    self.assertAlmostEqual(float(setpoint.cget("to")), 52.83441047162968)
+                    labels = [str(widget.cget("text")) for widget in f._sidebar.winfo_children()
+                              if isinstance(widget, ttk.Label)]
+                    self.assertIn(f"BYU TIPICE · Unit #{config.UNIT_NUMBER}", labels)
+                    f._connect("T7", "USB", "ANY")
+                    f._update_all_sensors()
+                    f._update_all_loops()
+                    self.assertAlmostEqual(f.loops["flowrate"].get_measured(), 26.42)
+                    self.assertAlmostEqual(f.sensors["fluid_temperature"].get_raw_value(), 100)
+                    f._on_toggle_logging()
+                    f.logger.stop()
+                    with open(f.logger.filepath, newline="", encoding="utf-8") as stream:
+                        row = next(csv.DictReader(stream))
+                    self.assertEqual(float(row["Main flow (GPM)"]), 26.42)
+                    self.assertEqual(float(row["Motor power (W)"]), 750)
+                    self.assertEqual(float(row["Pump ΔP (psi)"]), 25)
+                    self.assertEqual(float(row["Bypass flow (GPM)"]), 10)
 
     def test_complete_panel_and_readouts_fit_without_scrolling(self):
         for theme in ("forest-light", "forest-dark", "clam"):
